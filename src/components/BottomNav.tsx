@@ -22,7 +22,7 @@ export function BottomNav({
   ];
 
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 max-w-[430px] mx-auto bg-[#0A0A0A]/95 backdrop-blur border-t border-[#1F1F1F] pb-safe">
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 max-w-[430px] mx-auto bg-[#0A0A0A] border-t border-[#1F1F1F] pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-3 h-14">
         {tabs.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;

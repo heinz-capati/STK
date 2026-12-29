@@ -309,7 +309,7 @@ export function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-[100dvh] bg-[#0A0A0A] flex items-center justify-center font-mono text-[11px] tracking-[0.2em] text-[#555555]">
+      <div className="min-h-dvh bg-[#0A0A0A] flex items-center justify-center font-mono text-[11px] tracking-[0.2em] text-[#555555]">
         INITIALIZING STK...
       </div>
     );
@@ -384,8 +384,8 @@ export function App() {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#F5F5F5]">
-      <div className="mx-auto max-w-[430px] lg:max-w-[960px] min-h-[100dvh] lg:border-x lg:border-[#1F1F1F] flex flex-col">
+    <div className="min-h-dvh bg-[#0A0A0A] text-[#F5F5F5]">
+      <div className="mx-auto max-w-[430px] lg:max-w-[960px] min-h-dvh lg:border-x lg:border-[#1F1F1F] flex flex-col">
         <TopBar
           activeShift={data.activeShift}
           activeShiftElapsedSeconds={data.activeShiftElapsedSeconds}
@@ -421,7 +421,7 @@ export function App() {
           <div className="min-w-0 border-r border-[#1F1F1F]">
             {desktopPane === 'TODAY' ? todayViewNode : statsViewNode}
           </div>
-          <aside className="min-w-0 sticky top-12 self-start h-[calc(100dvh-3rem)] overflow-y-auto">
+          <aside className="min-w-0 sticky top-[calc(3rem+env(safe-area-inset-top))] self-start h-[calc(100dvh-3rem-env(safe-area-inset-top))] overflow-y-auto">
             {focusViewNode}
           </aside>
         </main>

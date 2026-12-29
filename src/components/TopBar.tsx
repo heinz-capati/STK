@@ -49,7 +49,8 @@ export function TopBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 h-12 w-full bg-[#0A0A0A]/95 backdrop-blur border-b border-[#1F1F1F] px-3.5 flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-30 w-full bg-[#0A0A0A] border-b border-[#1F1F1F] pt-[env(safe-area-inset-top)]">
+      <div className="h-12 px-3.5 flex items-center justify-between gap-2">
       {/* Left: Geometric STK logo + ecosystem app-switcher icon */}
       <div className="flex items-center gap-2 shrink-0 relative" ref={menuRef}>
         <StkLogo size={16} />
@@ -147,7 +148,7 @@ export function TopBar({
                     value={pinDraft}
                     onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     placeholder="4-digit PIN (blank clears)"
-                    className="w-full bg-[#111111] border border-[#1F1F1F] px-2 py-1.5 font-mono text-[11px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
+                    className="w-full bg-[#111111] border border-[#1F1F1F] px-2 py-1.5 font-mono text-base lg:text-[11px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
                   />
                   <div className="flex items-center gap-1.5">
                     <button
@@ -230,6 +231,7 @@ export function TopBar({
           </>
         )}
       </button>
+      </div>
     </header>
   );
 }

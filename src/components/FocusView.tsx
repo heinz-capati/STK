@@ -57,7 +57,7 @@ export function FocusView({
   const sessionDurationLabel = formatMinutesCompact(Math.max(1, Math.round(targetSeconds / 60)));
 
   return (
-    <div className="flex flex-col items-center justify-between min-h-[calc(100dvh-3rem-3.5rem)] lg:min-h-[calc(100dvh-3rem)] px-6 py-8">
+    <div className="flex flex-col items-center justify-between min-h-[calc(100dvh-3rem-env(safe-area-inset-top))] lg:min-h-[calc(100dvh-3rem)] px-6 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8">
       {/* Header / Active Target Meta */}
       <div className="w-full flex flex-col items-center text-center">
         <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-[#888888] uppercase">
@@ -194,7 +194,7 @@ export function FocusView({
       )}
 
       {/* Controls strictly partitioned by the 3 lifecycle states */}
-      <div className="w-full max-w-[280px] space-y-2.5">
+      <div className="w-full max-w-[280px] space-y-2.5 mb-4 pb-2 lg:mb-0 lg:pb-0">
         {isUnverifiedState && (
           <div className="border border-[#1F1F1F] bg-[#111111] px-3 py-2.5 flex items-center justify-center gap-2 font-mono text-[10px] tracking-[0.12em] text-[#F5F5F5] uppercase text-center">
             <AlertTriangle size={12} strokeWidth={1.5} className="shrink-0 text-[#888888]" />

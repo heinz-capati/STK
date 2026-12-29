@@ -22,7 +22,15 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
     color-scheme: dark;
+  }
+
+  button,
+  [role='button'],
+  a {
+    touch-action: manipulation;
   }
 
   * {

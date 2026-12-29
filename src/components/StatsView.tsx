@@ -294,10 +294,10 @@ export function StatsView({
       : `${heatmap.clearedCount}/${heatmap.activeDaysCount} ACTIVE DAYS`;
 
   return (
-    <div className="flex flex-col pb-24 lg:pb-10">
+    <div className="flex flex-col pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-10">
       {/* Horizontal Segmented Sub-Nav: OVERVIEW | ACTIVITY | ANCHORS */}
       <div
-        className="sticky top-12 z-20 bg-[#0A0A0A]/95 backdrop-blur border-b border-[#1F1F1F] px-4 grid grid-cols-3"
+        className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-20 bg-[#0A0A0A] border-b border-[#1F1F1F] px-4 grid grid-cols-3"
         role="tablist"
         aria-label="Stats sections"
       >

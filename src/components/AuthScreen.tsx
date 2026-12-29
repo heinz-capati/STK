@@ -56,7 +56,7 @@ export function AuthScreen({ externalError }: AuthScreenProps) {
   const displayError = error ?? externalError ?? null;
 
   return (
-    <div className="min-h-[100dvh] bg-[#0A0A0A] text-[#F5F5F5] flex items-center justify-center px-5">
+    <div className="min-h-dvh bg-[#0A0A0A] text-[#F5F5F5] flex items-center justify-center px-5">
       <div className="w-full max-w-[360px] bg-[#111111] border border-[#1F1F1F] p-6">
         <div className="flex items-center justify-between pb-5 border-b border-[#1F1F1F]">
           <StkLogo size={22} />
@@ -79,7 +79,7 @@ export function AuthScreen({ externalError }: AuthScreenProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="operator@domain.com"
-                className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2.5 text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
+                className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2.5 text-base lg:text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
               />
             </div>
 
@@ -94,7 +94,7 @@ export function AuthScreen({ externalError }: AuthScreenProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2.5 font-mono text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
+                className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2.5 font-mono text-base lg:text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
               />
             </div>
 

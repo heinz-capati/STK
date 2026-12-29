@@ -361,7 +361,7 @@ export function WeeklyCapacityMatrix({ anchors, onCommitAnchor }: WeeklyCapacity
                   onChange={(e) => setDraftTitle(e.target.value)}
                   placeholder="e.g. PPL Gym"
                   aria-label="Simulated habit name"
-                  className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2 text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
+                  className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2 text-base lg:text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
                 />
               </div>
 
@@ -394,7 +394,7 @@ export function WeeklyCapacityMatrix({ anchors, onCommitAnchor }: WeeklyCapacity
                     value={draftDuration}
                     onChange={(e) => setDraftDuration(e.target.value)}
                     aria-label="Simulated habit duration in minutes"
-                    className="w-12 bg-transparent font-mono text-[12px] text-[#F5F5F5] focus:outline-none tabular-nums"
+                    className="w-14 bg-transparent font-mono text-base lg:text-[12px] text-[#F5F5F5] focus:outline-none tabular-nums"
                   />
                   <span className="font-mono text-[9px] text-[#555555]">MIN</span>
                 </div>

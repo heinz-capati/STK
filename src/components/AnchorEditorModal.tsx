@@ -178,7 +178,7 @@ export function AnchorEditorModal({ open, anchor, onClose, onSave }: AnchorEdito
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Creatine"
-              className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2 text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
+              className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2 text-base lg:text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none focus:border-[#00E5FF]"
             />
           </div>
 
@@ -316,7 +316,7 @@ export function AnchorEditorModal({ open, anchor, onClose, onSave }: AnchorEdito
               type="time"
               value={dueTime}
               onChange={(e) => setDueTime(e.target.value)}
-              className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2 font-mono text-[12px] text-[#F5F5F5] focus:outline-none focus:border-[#00E5FF]"
+              className="w-full bg-[#0A0A0A] border border-[#1F1F1F] px-3 py-2 font-mono text-base lg:text-[12px] text-[#F5F5F5] focus:outline-none focus:border-[#00E5FF]"
             />
           </div>
 
@@ -355,7 +355,7 @@ export function AnchorEditorModal({ open, anchor, onClose, onSave }: AnchorEdito
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(e.target.value)}
                     aria-label="Duration in minutes"
-                    className="w-14 bg-transparent font-mono text-[12px] text-[#F5F5F5] tabular-nums focus:outline-none"
+                    className="w-16 bg-transparent font-mono text-base lg:text-[12px] text-[#F5F5F5] tabular-nums focus:outline-none"
                   />
                   <span className="font-mono text-[9px] text-[#555555]">MIN</span>
                 </div>

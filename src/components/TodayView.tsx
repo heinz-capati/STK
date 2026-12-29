@@ -222,7 +222,7 @@ export function TodayView({
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100dvh-3rem-3.5rem)] lg:min-h-[calc(100dvh-3rem)]">
+    <div className="flex flex-col min-h-[calc(100dvh-3rem-env(safe-area-inset-top))] lg:min-h-[calc(100dvh-3rem)]">
       {/* Date Strip */}
       <div className="px-4 py-2.5 border-b border-[#1F1F1F] flex items-center justify-between font-mono text-[10px] tracking-[0.16em]">
         <span className="text-[#888888]">{formatShortDateHeader()}</span>
@@ -230,7 +230,7 @@ export function TodayView({
       </div>
 
       {/* Scrollable Lanes */}
-      <div className="flex-1 px-4 pt-5 pb-32 lg:pb-24 space-y-8">
+      <div className="flex-1 px-4 pt-5 pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-24 space-y-8">
         {/* LANE 1: TASKS (above ANCHORS) */}
         <section aria-labelledby="lane-tasks-heading">
           <div className="flex items-center justify-between mb-3">
@@ -422,8 +422,8 @@ export function TodayView({
         </section>
       </div>
 
-      {/* Sticky Inline Command Notepad */}
-      <div className="sticky bottom-14 lg:bottom-0 z-20 bg-[#0A0A0A]/95 backdrop-blur border-t border-[#1F1F1F] px-3.5 py-2.5">
+      {/* Fixed/Sticky Inline Command Notepad — sits cleanly above BottomNav on iOS */}
+      <div className="fixed inset-x-0 max-w-[430px] mx-auto bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:sticky lg:bottom-0 lg:max-w-none lg:mx-0 z-20 bg-[#0A0A0A] border-t border-[#1F1F1F] px-3.5 py-2.5">
         {preview && preview.title && (
           <div className="mb-2 flex items-center flex-wrap gap-1.5 font-mono text-[9px] tracking-[0.12em]">
             <span className="text-[#00E5FF] border border-[#00E5FF]/40 px-1.5 py-0.5 uppercase">
@@ -470,7 +470,7 @@ export function TodayView({
             onChange={(e) => setCommand(e.target.value)}
             placeholder="type task...  #biz  [30m]  @mwf  @am"
             aria-label="Command notepad input"
-            className="flex-1 min-w-0 bg-transparent text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-base lg:text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none"
           />
           <button
             type="submit"
