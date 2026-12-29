@@ -222,7 +222,7 @@ export function TodayView({
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100dvh-3rem-env(safe-area-inset-top))] lg:min-h-[calc(100dvh-3rem)]">
+    <div className="flex flex-col min-h-[calc(100dvh-3.25rem-env(safe-area-inset-top))] lg:min-h-[calc(100dvh-3.25rem)]">
       {/* Date Strip */}
       <div className="px-4 py-2.5 border-b border-[#1F1F1F] flex items-center justify-between font-mono text-[10px] tracking-[0.16em]">
         <span className="text-[#888888]">{formatShortDateHeader()}</span>

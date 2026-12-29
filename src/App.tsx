@@ -421,7 +421,7 @@ export function App() {
           <div className="min-w-0 border-r border-[#1F1F1F]">
             {desktopPane === 'TODAY' ? todayViewNode : statsViewNode}
           </div>
-          <aside className="min-w-0 sticky top-[calc(3rem+env(safe-area-inset-top))] self-start h-[calc(100dvh-3rem-env(safe-area-inset-top))] overflow-y-auto">
+          <aside className="min-w-0 sticky top-[calc(3.25rem+env(safe-area-inset-top))] self-start h-[calc(100dvh-3.25rem-env(safe-area-inset-top))] overflow-y-auto">
             {focusViewNode}
           </aside>
         </main>

@@ -7,7 +7,10 @@ export const allowedEmail = ((import.meta.env.VITE_ALLOWED_EMAIL as string | und
   .trim()
   .toLowerCase();
 
-export const vltUrl = ((import.meta.env.VITE_VLT_URL as string | undefined) ?? '').trim();
+const DEFAULT_VLT_URL = 'https://vlt-os.vercel.app/';
+
+export const vltUrl =
+  ((import.meta.env.VITE_VLT_URL as string | undefined) ?? '').trim() || DEFAULT_VLT_URL;
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 

@@ -1,8 +1,9 @@
-const CACHE_NAME = 'stk-shell-v3';
+const CACHE_NAME = 'stk-shell-v4';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/favicon.svg',
   '/icon.svg',
   '/icon-192.png',
   '/apple-touch-icon.png',

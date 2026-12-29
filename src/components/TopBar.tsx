@@ -32,15 +32,42 @@ export function TopBar({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleOutside = (e: Event) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
         setEditingPin(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setEditingPin(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('touchstart', handleOutside, { passive: true });
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [menuOpen]);
+
+  const handleOpenVlt = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    setMenuOpen(false);
+    setEditingPin(false);
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const isDesktop = window.matchMedia('(min-width: 1024px)').matches;
+    if (!isDesktop || isStandalone) {
+      window.location.href = vltUrl;
+    } else {
+      window.open(vltUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   const handleSavePin = () => {
     idleLock.setPin(pinDraft);
@@ -49,7 +76,7 @@ export function TopBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-[#0A0A0A] border-b border-[#1F1F1F] pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-30 w-full bg-[#0A0A0A] border-b border-[#1F1F1F] pt-[calc(env(safe-area-inset-top)+0.25rem)]">
       <div className="h-12 px-3.5 flex items-center justify-between gap-2">
       {/* Left: Geometric STK logo + ecosystem app-switcher icon */}
       <div className="flex items-center gap-2 shrink-0 relative" ref={menuRef}>
@@ -103,15 +130,8 @@ export function TopBar({
                 </span>
               </div>
               <a
-                href={vltUrl || '#vlt'}
-                target={vltUrl ? '_blank' : undefined}
-                rel={vltUrl ? 'noreferrer' : undefined}
-                onClick={(e) => {
-                  if (!vltUrl) {
-                    e.preventDefault();
-                    setMenuOpen(false);
-                  }
-                }}
+                href={vltUrl}
+                onClick={handleOpenVlt}
                 className="flex items-center justify-between px-2.5 py-2 text-[#888888] hover:text-[#F5F5F5] hover:bg-[#161616] transition-colors duration-150"
               >
                 <span className="font-mono text-[11px] tracking-[0.16em]">VLT</span>

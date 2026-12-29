@@ -1,35 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="14" fill="#0A0A0A" />
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" stroke="#1F1F1F" stroke-width="1.5" />
-  <!-- Bold geometric white STK -->
+  <!-- Refined minimalist geometric white STK (~58% width total with checkmark) -->
   <path
-    d="M17.5 23H9.5C7.6 23 6.5 24 6.5 25.5C6.5 27 7.6 28 9.5 28H14.5C16.6 28 17.8 29.2 17.8 31C17.8 32.8 16.6 34 14.5 34H6.5"
+    d="M21.0 28.1H15.8C14.5 28.1 13.8 28.8 13.8 29.9C13.8 31.0 14.5 31.7 15.8 31.7H19.2C20.6 31.7 21.3 32.5 21.3 33.7C21.3 34.9 20.6 35.7 19.2 35.7H13.7"
     stroke="#F5F5F5"
-    stroke-width="3.6"
+    stroke-width="2.1"
     stroke-linecap="butt"
     stroke-linejoin="round"
-    transform="translate(0, 3.5)"
   />
   <path
-    d="M21 23H33.5M27.25 23V35.8"
+    d="M23.8 28.1H32.2M28.0 28.1V36.75"
     stroke="#F5F5F5"
-    stroke-width="3.6"
+    stroke-width="2.1"
     stroke-linecap="butt"
-    transform="translate(0, 3.5)"
   />
   <path
-    d="M37 21.2V35.8M45.5 22L38.2 28.5L46 35.8"
+    d="M35.5 27.05V36.75M42.2 27.6L36.6 32.1L42.6 36.7"
     stroke="#F5F5F5"
-    stroke-width="3.6"
+    stroke-width="2.1"
     stroke-linecap="butt"
     stroke-linejoin="miter"
-    transform="translate(0, 3.5)"
   />
-  <!-- Small sharp Electric Cyan checkmark (matching VLT dot placement) -->
+  <!-- Small sharp Electric Cyan checkmark -->
   <path
-    d="M49 35.2L51.8 38L57.5 31.8"
+    d="M44.5 34.3L46.6 36.3L50.8 31.5"
     stroke="#00E5FF"
-    stroke-width="3"
+    stroke-width="2.0"
     stroke-linecap="butt"
     stroke-linejoin="miter"
   />
