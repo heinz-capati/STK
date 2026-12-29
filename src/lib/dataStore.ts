@@ -1,0 +1,384 @@
+import type {
+  Anchor,
+  AnchorLog,
+  AnchorStatus,
+  FocusSession,
+  NewAnchorInput,
+  NewSlateInput,
+  ShiftLog,
+  SlateItem,
+  UpdateAnchorInput,
+} from '../types/stk';
+import { getLocalDateString } from './dateUtils';
+import { supabase } from './supabase';
+
+export interface UpsertAnchorLogInput {
+  anchor_id: string;
+  log_date: string;
+  status: AnchorStatus;
+  completed_at?: string | null;
+  snoozed_until?: string | null;
+  elapsed_seconds?: number;
+}
+
+export interface StartFocusSessionInput {
+  anchor_id: string | null;
+  slate_item_id: string | null;
+  title: string;
+  tag: string | null;
+  target_seconds: number;
+  log_date: string;
+}
+
+export interface FinishFocusSessionInput {
+  elapsed_seconds: number;
+  completed: boolean;
+}
+
+export interface NewFocusSessionInput {
+  anchor_id: string | null;
+  slate_item_id: string | null;
+  title: string;
+  tag: string | null;
+  target_seconds: number;
+  elapsed_seconds: number;
+  started_at: string;
+  ended_at: string;
+  completed: boolean;
+  log_date: string;
+}
+
+export interface StkRepository {
+  getAnchors(): Promise<Anchor[]>;
+  createAnchor(input: NewAnchorInput): Promise<Anchor>;
+  updateAnchor(id: string, input: UpdateAnchorInput): Promise<Anchor>;
+  deleteAnchor(id: string): Promise<void>;
+
+  getAnchorLogsForRange(fromDate: string, toDate: string): Promise<AnchorLog[]>;
+  upsertAnchorLog(input: UpsertAnchorLogInput): Promise<AnchorLog>;
+
+  getSlateItems(): Promise<SlateItem[]>;
+  createSlateItem(input: NewSlateInput): Promise<SlateItem>;
+  toggleSlateItem(id: string, isDone: boolean): Promise<SlateItem>;
+  deleteSlateItem(id: string): Promise<void>;
+
+  getShiftLogs(fromDate: string): Promise<ShiftLog[]>;
+  getActiveShift(): Promise<ShiftLog | null>;
+  startShift(label?: string): Promise<ShiftLog>;
+  endShift(id: string, startedAt: string): Promise<ShiftLog>;
+
+  getFocusSessions(fromDate: string): Promise<FocusSession[]>;
+  startFocusSession(input: StartFocusSessionInput): Promise<FocusSession>;
+  finishFocusSession(id: string, input: FinishFocusSessionInput): Promise<FocusSession>;
+  recordFocusSession(input: NewFocusSessionInput): Promise<FocusSession>;
+}
+
+function ensureSupabase() {
+  if (!supabase) {
+    throw new Error('Supabase client is not configured.');
+  }
+  return supabase;
+}
+
+export function createSupabaseRepository(userId: string): StkRepository {
+  return {
+    async getAnchors(): Promise<Anchor[]> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_anchors')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as Anchor[];
+    },
+
+    async createAnchor(input: NewAnchorInput): Promise<Anchor> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_anchors')
+        .insert({
+          user_id: userId,
+          title: input.title,
+          period: input.period,
+          is_timed: input.is_timed,
+          duration_minutes: input.duration_minutes,
+          due_time: input.due_time,
+          days_of_week: input.days_of_week,
+          tag: input.tag,
+          sort_order: input.sort_order ?? 100,
+          is_active: true,
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as Anchor;
+    },
+
+    async updateAnchor(id: string, input: UpdateAnchorInput): Promise<Anchor> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_anchors')
+        .update({
+          title: input.title,
+          period: input.period,
+          is_timed: input.is_timed,
+          duration_minutes: input.duration_minutes,
+          due_time: input.due_time,
+          days_of_week: input.days_of_week,
+          tag: input.tag,
+        })
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as Anchor;
+    },
+
+    async deleteAnchor(id: string): Promise<void> {
+      const client = ensureSupabase();
+      const { error } = await client
+        .from('stk_anchors')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', userId);
+      if (error) throw error;
+    },
+
+    async getAnchorLogsForRange(fromDate: string, toDate: string): Promise<AnchorLog[]> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_anchor_logs')
+        .select('*')
+        .eq('user_id', userId)
+        .gte('log_date', fromDate)
+        .lte('log_date', toDate);
+      if (error) throw error;
+      return (data ?? []) as AnchorLog[];
+    },
+
+    async upsertAnchorLog(input: UpsertAnchorLogInput): Promise<AnchorLog> {
+      const client = ensureSupabase();
+      const now = new Date().toISOString();
+      const { data, error } = await client
+        .from('stk_anchor_logs')
+        .upsert(
+          {
+            user_id: userId,
+            anchor_id: input.anchor_id,
+            log_date: input.log_date,
+            status: input.status,
+            completed_at: input.completed_at ?? null,
+            snoozed_until: input.snoozed_until ?? null,
+            elapsed_seconds: input.elapsed_seconds ?? 0,
+            updated_at: now,
+          },
+          { onConflict: 'user_id,anchor_id,log_date' }
+        )
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as AnchorLog;
+    },
+
+    async getSlateItems(): Promise<SlateItem[]> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_slate_items')
+        .select('*')
+        .eq('user_id', userId)
+        .order('is_done', { ascending: true })
+        .order('origin_date', { ascending: true })
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as SlateItem[];
+    },
+
+    async createSlateItem(input: NewSlateInput): Promise<SlateItem> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_slate_items')
+        .insert({
+          user_id: userId,
+          title: input.title,
+          tag: input.tag,
+          duration_minutes: input.duration_minutes,
+          origin_date: input.origin_date,
+          is_done: false,
+          sort_order: input.sort_order ?? 100,
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as SlateItem;
+    },
+
+    async toggleSlateItem(id: string, isDone: boolean): Promise<SlateItem> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_slate_items')
+        .update({
+          is_done: isDone,
+          completed_at: isDone ? new Date().toISOString() : null,
+        })
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as SlateItem;
+    },
+
+    async deleteSlateItem(id: string): Promise<void> {
+      const client = ensureSupabase();
+      const { error } = await client
+        .from('stk_slate_items')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', userId);
+      if (error) throw error;
+    },
+
+    async getShiftLogs(fromDate: string): Promise<ShiftLog[]> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_shift_logs')
+        .select('*')
+        .eq('user_id', userId)
+        .gte('log_date', fromDate)
+        .order('started_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as ShiftLog[];
+    },
+
+    async getActiveShift(): Promise<ShiftLog | null> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_shift_logs')
+        .select('*')
+        .eq('user_id', userId)
+        .is('ended_at', null)
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as ShiftLog | null) ?? null;
+    },
+
+    async startShift(label = 'CAPSO'): Promise<ShiftLog> {
+      const client = ensureSupabase();
+      const now = new Date();
+      const { data, error } = await client
+        .from('stk_shift_logs')
+        .insert({
+          user_id: userId,
+          label,
+          started_at: now.toISOString(),
+          log_date: getLocalDateString(now),
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as ShiftLog;
+    },
+
+    async endShift(id: string, startedAt: string): Promise<ShiftLog> {
+      const client = ensureSupabase();
+      const ended = new Date();
+      const durationSeconds = Math.max(
+        1,
+        Math.round((ended.getTime() - new Date(startedAt).getTime()) / 1000)
+      );
+      const { data, error } = await client
+        .from('stk_shift_logs')
+        .update({
+          ended_at: ended.toISOString(),
+          duration_seconds: durationSeconds,
+        })
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as ShiftLog;
+    },
+
+    async getFocusSessions(fromDate: string): Promise<FocusSession[]> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_focus_sessions')
+        .select('*')
+        .eq('user_id', userId)
+        .gte('log_date', fromDate)
+        .order('started_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as FocusSession[];
+    },
+
+    async startFocusSession(input: StartFocusSessionInput): Promise<FocusSession> {
+      const client = ensureSupabase();
+      // Omit started_at so Postgres assigns authoritative server default now()
+      const { data, error } = await client
+        .from('stk_focus_sessions')
+        .insert({
+          user_id: userId,
+          anchor_id: input.anchor_id,
+          slate_item_id: input.slate_item_id,
+          title: input.title,
+          tag: input.tag,
+          target_seconds: input.target_seconds,
+          elapsed_seconds: 0,
+          completed: false,
+          log_date: input.log_date,
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as FocusSession;
+    },
+
+    async finishFocusSession(id: string, input: FinishFocusSessionInput): Promise<FocusSession> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_focus_sessions')
+        .update({
+          elapsed_seconds: input.elapsed_seconds,
+          ended_at: new Date().toISOString(),
+          completed: input.completed,
+        })
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as FocusSession;
+    },
+
+    async recordFocusSession(input: NewFocusSessionInput): Promise<FocusSession> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_focus_sessions')
+        .insert({
+          user_id: userId,
+          anchor_id: input.anchor_id,
+          slate_item_id: input.slate_item_id,
+          title: input.title,
+          tag: input.tag,
+          target_seconds: input.target_seconds,
+          elapsed_seconds: input.elapsed_seconds,
+          started_at: input.started_at,
+          ended_at: input.ended_at,
+          completed: input.completed,
+          log_date: input.log_date,
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as FocusSession;
+    },
+  };
+}

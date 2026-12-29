@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#0A0A0A" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" stroke="#1F1F1F" stroke-width="1.5" />
+  <!-- Bold geometric white STK -->
+  <path
+    d="M17.5 23H9.5C7.6 23 6.5 24 6.5 25.5C6.5 27 7.6 28 9.5 28H14.5C16.6 28 17.8 29.2 17.8 31C17.8 32.8 16.6 34 14.5 34H6.5"
+    stroke="#F5F5F5"
+    stroke-width="3.6"
+    stroke-linecap="butt"
+    stroke-linejoin="round"
+    transform="translate(0, 3.5)"
+  />
+  <path
+    d="M21 23H33.5M27.25 23V35.8"
+    stroke="#F5F5F5"
+    stroke-width="3.6"
+    stroke-linecap="butt"
+    transform="translate(0, 3.5)"
+  />
+  <path
+    d="M37 21.2V35.8M45.5 22L38.2 28.5L46 35.8"
+    stroke="#F5F5F5"
+    stroke-width="3.6"
+    stroke-linecap="butt"
+    stroke-linejoin="miter"
+    transform="translate(0, 3.5)"
+  />
+  <!-- Small sharp Electric Cyan checkmark (matching VLT dot placement) -->
+  <path
+    d="M49 35.2L51.8 38L57.5 31.8"
+    stroke="#00E5FF"
+    stroke-width="3"
+    stroke-linecap="butt"
+    stroke-linejoin="miter"
+  />
+</svg>
