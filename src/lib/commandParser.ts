@@ -35,22 +35,40 @@ function parseExplicitTime(token: string): { dueTime: string; period: AnchorPeri
   return null;
 }
 
+const RECURRENCE_DAYS: Record<string, number[]> = {
+  '@daily': [0, 1, 2, 3, 4, 5, 6],
+  '@everyday': [0, 1, 2, 3, 4, 5, 6],
+  '@mwf': [1, 3, 5],
+  '@tth': [2, 4],
+  '@wk': [1, 2, 3, 4, 5],
+  '@weekdays': [1, 2, 3, 4, 5],
+  '@we': [0, 6],
+  '@weekends': [0, 6],
+  '@sun': [0],
+  '@mon': [1],
+  '@tue': [2],
+  '@wed': [3],
+  '@thu': [4],
+  '@fri': [5],
+  '@sat': [6],
+};
+
 /**
  * Parses inline shorthand from the Command Notepad:
- *   Tags:      #biz, #study, #read (any #[a-zA-Z0-9_-]+)
- *   Duration:  [30m], [1h], [45m], [1.5h]
- *   Schedule:  @mwf, @tth, @wk, @weekdays, @daily, @am, @pm, @9am, @3:30pm, @15:00
+ *   Tags:       #biz, #study, #read (any #[a-zA-Z0-9_-]+)
+ *   Duration:   [30m], [1h], [45m], [1.5h]
+ *   Recurrence: @daily, @everyday, @mwf, @tth, @wk, @weekdays, @we, @weekends, @sun..@sat
+ *   Slot/Time:  @am, @pm, @any, @9am, @3:30pm, @15:00 (only parsed for ANCHOR when a recurrence tag is present)
  *
- * When any @-schedule token is present, routes to ANCHOR; otherwise SLATE.
+ * Only routes to ANCHOR when an explicit recurrence token is present;
+ * otherwise keeps flat tasks (including any @am/@pm/time tokens) in SLATE.
  */
 export function parseCommandInput(raw: string): ParsedCommand {
   let working = raw;
   let tag: string | null = null;
   let durationMinutes: number | null = null;
   let period: AnchorPeriod | null = null;
-  let daysOfWeek: number[] | null = null;
   let dueTime: string | null = null;
-  let hasAnchorSignal = false;
 
   // 1. Duration token: [30m], [1h], [1.5h]
   const durationRegex = /\[(\d+(?:\.\d+)?)(m|h)\]/i;
@@ -74,62 +92,65 @@ export function parseCommandInput(raw: string): ParsedCommand {
     return ' ';
   });
 
-  // 3. Schedule / anchor tokens (@mwf, @am, @pm, @3:30pm, @15:00, etc.)
-  const atRegex = /(?:^|\s)(@[a-zA-Z0-9:]+)/g;
-  working = working.replace(atRegex, (full, token: string) => {
-    const lower = token.toLowerCase();
-    if (lower === '@mwf') {
-      daysOfWeek = [1, 3, 5];
-      hasAnchorSignal = true;
-      return ' ';
+  // 3. Pass 1: check for explicit recurrence tokens before touching any @-token
+  const atTokenRegex = /(?:^|\s)(@[a-zA-Z0-9:]+)/g;
+  let hasRecurrence = false;
+  for (const match of working.matchAll(atTokenRegex)) {
+    const lower = match[1].toLowerCase();
+    if (lower in RECURRENCE_DAYS) {
+      hasRecurrence = true;
+      break;
     }
-    if (lower === '@tth') {
-      daysOfWeek = [2, 4];
-      hasAnchorSignal = true;
-      return ' ';
-    }
-    if (lower === '@weekdays' || lower === '@wk') {
-      daysOfWeek = [1, 2, 3, 4, 5];
-      hasAnchorSignal = true;
-      return ' ';
-    }
-    if (lower === '@daily') {
-      daysOfWeek = [0, 1, 2, 3, 4, 5, 6];
-      hasAnchorSignal = true;
-      return ' ';
-    }
-    if (lower === '@am') {
-      period = 'AM';
-      hasAnchorSignal = true;
-      return ' ';
-    }
-    if (lower === '@pm') {
-      period = 'PM';
-      hasAnchorSignal = true;
-      return ' ';
-    }
-    const explicit = parseExplicitTime(token);
-    if (explicit) {
-      dueTime = explicit.dueTime;
-      if (!period) {
-        period = explicit.period;
+  }
+
+  const daySet = new Set<number>();
+
+  // 4. Pass 2: only strip recurrence/window/time tokens when routing to ANCHOR
+  if (hasRecurrence) {
+    working = working.replace(atTokenRegex, (full, token: string) => {
+      const lower = token.toLowerCase();
+      const matchedDays = RECURRENCE_DAYS[lower];
+      if (matchedDays) {
+        for (const day of matchedDays) {
+          daySet.add(day);
+        }
+        return ' ';
       }
-      hasAnchorSignal = true;
-      return ' ';
-    }
-    return full;
-  });
+      if (lower === '@am') {
+        period = 'AM';
+        return ' ';
+      }
+      if (lower === '@pm') {
+        period = 'PM';
+        return ' ';
+      }
+      if (lower === '@any') {
+        period = 'ANY';
+        return ' ';
+      }
+      const explicit = parseExplicitTime(token);
+      if (explicit) {
+        dueTime = explicit.dueTime;
+        if (!period) {
+          period = explicit.period;
+        }
+        return ' ';
+      }
+      return full;
+    });
+  }
 
   const title = working.replace(/\s+/g, ' ').trim();
 
-  if (hasAnchorSignal) {
+  if (hasRecurrence) {
+    const daysOfWeek = Array.from(daySet).sort((a, b) => a - b);
     return {
       target: 'ANCHOR',
       title,
       tag,
       durationMinutes,
       period: period ?? 'AM',
-      daysOfWeek: daysOfWeek ?? [0, 1, 2, 3, 4, 5, 6],
+      daysOfWeek,
       dueTime,
       isTimed: durationMinutes !== null,
     };

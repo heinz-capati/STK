@@ -10,6 +10,7 @@ import type {
   UpdateAnchorInput,
 } from '../types/stk';
 import { getLocalDateString } from './dateUtils';
+import { inferAnchorCategory } from './heatmapUtils';
 import { supabase } from './supabase';
 
 export interface UpsertAnchorLogInput {
@@ -80,6 +81,59 @@ function ensureSupabase() {
   return supabase;
 }
 
+interface PgErrorLike {
+  code?: string;
+  message?: string;
+  details?: string;
+}
+
+function stripMissingAnchorColumn(
+  payload: Record<string, unknown>,
+  error: PgErrorLike
+): boolean {
+  const code = error.code ?? '';
+  if (code !== 'PGRST204' && code !== '42703') return false;
+  const text = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  let removed = false;
+  for (const col of ['window_slot', 'category'] as const) {
+    if (col in payload && text.includes(col)) {
+      delete payload[col];
+      removed = true;
+    }
+  }
+  return removed;
+}
+
+function applyDurationNotNullFallback(
+  payload: Record<string, unknown>,
+  error: PgErrorLike
+): boolean {
+  if (error.code !== '23502') return false;
+  const text = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  if (text.includes('duration_minutes') && payload.duration_minutes === null) {
+    payload.duration_minutes = 0;
+    return true;
+  }
+  return false;
+}
+
+async function runAnchorMutation(
+  execute: (payload: Record<string, unknown>) => PromiseLike<{ data: unknown; error: PgErrorLike | null }>,
+  initialPayload: Record<string, unknown>
+): Promise<Anchor> {
+  const payload = { ...initialPayload };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, error } = await execute(payload);
+    if (!error) return data as Anchor;
+    if (applyDurationNotNullFallback(payload, error)) continue;
+    if (stripMissingAnchorColumn(payload, error)) continue;
+    throw error;
+  }
+  const { data, error } = await execute(payload);
+  if (error) throw error;
+  return data as Anchor;
+}
+
 export function createSupabaseRepository(userId: string): StkRepository {
   return {
     async getAnchors(): Promise<Anchor[]> {
@@ -97,45 +151,54 @@ export function createSupabaseRepository(userId: string): StkRepository {
 
     async createAnchor(input: NewAnchorInput): Promise<Anchor> {
       const client = ensureSupabase();
-      const { data, error } = await client
-        .from('stk_anchors')
-        .insert({
-          user_id: userId,
-          title: input.title,
-          period: input.period,
-          is_timed: input.is_timed,
-          duration_minutes: input.duration_minutes,
-          due_time: input.due_time,
-          days_of_week: input.days_of_week,
-          tag: input.tag,
-          sort_order: input.sort_order ?? 100,
-          is_active: true,
-        })
-        .select('*')
-        .single();
-      if (error) throw error;
-      return data as Anchor;
+      const category = inferAnchorCategory(input);
+      const daysOfWeek =
+        input.days_of_week.length > 0 ? input.days_of_week : [0, 1, 2, 3, 4, 5, 6];
+      const isTimed = Boolean(input.is_timed);
+      const durationMinutes = isTimed ? (input.duration_minutes ?? 30) : null;
+      const payload: Record<string, unknown> = {
+        user_id: userId,
+        title: input.title,
+        period: input.period,
+        window_slot: input.period,
+        category,
+        tag: input.tag ?? category.toLowerCase(),
+        days_of_week: daysOfWeek,
+        is_timed: isTimed,
+        duration_minutes: durationMinutes,
+        due_time: input.due_time,
+        sort_order: input.sort_order ?? 100,
+        is_active: true,
+      };
+      return runAnchorMutation(
+        (p) => client.from('stk_anchors').insert(p).select('*').single(),
+        payload
+      );
     },
 
     async updateAnchor(id: string, input: UpdateAnchorInput): Promise<Anchor> {
       const client = ensureSupabase();
-      const { data, error } = await client
-        .from('stk_anchors')
-        .update({
-          title: input.title,
-          period: input.period,
-          is_timed: input.is_timed,
-          duration_minutes: input.duration_minutes,
-          due_time: input.due_time,
-          days_of_week: input.days_of_week,
-          tag: input.tag,
-        })
-        .eq('id', id)
-        .eq('user_id', userId)
-        .select('*')
-        .single();
-      if (error) throw error;
-      return data as Anchor;
+      const category = inferAnchorCategory(input);
+      const daysOfWeek =
+        input.days_of_week.length > 0 ? input.days_of_week : [0, 1, 2, 3, 4, 5, 6];
+      const isTimed = Boolean(input.is_timed);
+      const durationMinutes = isTimed ? (input.duration_minutes ?? 30) : null;
+      const payload: Record<string, unknown> = {
+        title: input.title,
+        period: input.period,
+        window_slot: input.period,
+        category,
+        tag: input.tag ?? category.toLowerCase(),
+        days_of_week: daysOfWeek,
+        is_timed: isTimed,
+        duration_minutes: durationMinutes,
+        due_time: input.due_time,
+      };
+      return runAnchorMutation(
+        (p) =>
+          client.from('stk_anchors').update(p).eq('id', id).eq('user_id', userId).select('*').single(),
+        payload
+      );
     },
 
     async deleteAnchor(id: string): Promise<void> {

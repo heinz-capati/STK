@@ -43,7 +43,9 @@ const MEDS_PATTERN =
   /\b(finasteride|med|meds|medication|pill|pills|supplement|vitamin|creatine|minoxidil)\b/i;
 const SKIN_PATTERN = /\b(skincare|skin|retinol|spf|sunscreen|cleanser|moisturizer)\b/i;
 
-export function inferAnchorCategory(anchor: Anchor): AnchorCategory {
+export function inferAnchorCategory(
+  anchor: Pick<Anchor, 'title' | 'tag' | 'is_timed'>
+): AnchorCategory {
   const tag = (anchor.tag ?? '').toLowerCase();
   if (tag === 'meds' || MEDS_PATTERN.test(anchor.title)) return 'MEDS';
   if (tag === 'skin' || SKIN_PATTERN.test(anchor.title)) return 'SKIN';

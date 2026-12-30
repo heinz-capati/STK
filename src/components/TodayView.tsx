@@ -78,8 +78,10 @@ export function TodayView({
     if (!trimmed || submitting) return;
     setSubmitting(true);
     try {
-      await onSubmitCommand(trimmed);
-      setCommand('');
+      const saved = await onSubmitCommand(trimmed);
+      if (saved) {
+        setCommand('');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -125,9 +127,9 @@ export function TodayView({
               >
                 {anchor.title}
               </span>
-              {anchor.duration_minutes && (
+              {Boolean(anchor.duration_minutes && anchor.duration_minutes > 0) && (
                 <span className="font-mono text-[10px] text-[#888888] tabular-nums">
-                  {formatMinutesCompact(anchor.duration_minutes)}
+                  {formatMinutesCompact(anchor.duration_minutes!)}
                 </span>
               )}
               {daysBadge && (
@@ -468,7 +470,7 @@ export function TodayView({
             type="text"
             value={command}
             onChange={(e) => setCommand(e.target.value)}
-            placeholder="type task...  #biz  [30m]  @mwf  @am"
+            placeholder="type task...  #biz  [30m]"
             aria-label="Command notepad input"
             className="flex-1 min-w-0 bg-transparent text-base lg:text-[13px] text-[#F5F5F5] placeholder:text-[#555555] focus:outline-none"
           />

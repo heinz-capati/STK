@@ -730,10 +730,10 @@ export function StatsView({
                                 <span>{formatTime12h(a.due_time)}</span>
                               </>
                             )}
-                            {a.duration_minutes && (
+                            {Boolean(a.is_timed && a.duration_minutes && a.duration_minutes > 0) && (
                               <>
                                 <span>·</span>
-                                <span>{formatMinutesCompact(a.duration_minutes)}</span>
+                                <span>{formatMinutesCompact(a.duration_minutes!)}</span>
                               </>
                             )}
                           </div>
