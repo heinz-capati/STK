@@ -115,7 +115,7 @@ export function App() {
   }, [session?.user?.id]);
 
   const idleLock = useIdleLock(isAuthenticated);
-  const data = useStkData(repo);
+  const data = useStkData(repo, session?.user?.id ?? null);
 
   const handleStartFocusSession = useCallback(
     async (
@@ -206,11 +206,71 @@ export function App() {
     [data]
   );
 
-  const focusTimer = useFocusTimer({
-    onStartSession: handleStartFocusSession,
-    onConfirmSession: handleConfirmFocusSession,
-    onExpireSession: handleExpireFocusSession,
-  });
+  const handlePauseFocusSession = useCallback(
+    async (sessionId: string, elapsedSeconds: number) => {
+      await data.updateFocusSessionProgress(sessionId, { elapsed_seconds: elapsedSeconds });
+    },
+    [data]
+  );
+
+  const handleResumeFocusSession = useCallback(
+    async (sessionId: string, startedAtIso: string) => {
+      await data.updateFocusSessionProgress(sessionId, {
+        started_at: startedAtIso,
+        elapsed_seconds: 0,
+      });
+    },
+    [data]
+  );
+
+  const handleFinishAndLogFocusSession = useCallback(
+    async (payload: {
+      sessionId: string | null;
+      target: { kind: 'anchor' | 'slate' | 'free'; id?: string; title: string; tag: string | null };
+      targetSeconds: number;
+      elapsedSeconds: number;
+      startedAt: string;
+    }) => {
+      const { sessionId, target, targetSeconds, elapsedSeconds, startedAt } = payload;
+      if (target.kind !== 'free') return;
+      if (sessionId) {
+        await data.finishFocusSession(sessionId, {
+          elapsed_seconds: elapsedSeconds,
+          completed: true,
+        });
+      } else {
+        await data.logFocusSession({
+          anchor_id: null,
+          slate_item_id: null,
+          title: target.title,
+          tag: target.tag,
+          target_seconds: targetSeconds,
+          elapsed_seconds: elapsedSeconds,
+          started_at: startedAt,
+          ended_at: new Date().toISOString(),
+          completed: true,
+          log_date: getLocalDateString(),
+        });
+      }
+    },
+    [data]
+  );
+
+  const focusTimer = useFocusTimer(
+    {
+      onStartSession: handleStartFocusSession,
+      onPauseSession: handlePauseFocusSession,
+      onResumeSession: handleResumeFocusSession,
+      onFinishAndLogSession: handleFinishAndLogFocusSession,
+      onConfirmSession: handleConfirmFocusSession,
+      onExpireSession: handleExpireFocusSession,
+    },
+    {
+      serverActiveSession: data.activeFocusSession,
+      hasLoadedServer: !data.initialLoading,
+      anchors: data.anchors,
+    }
+  );
 
   const handleToggleBinaryAnchor = useCallback(
     (anchorId: string) => {
@@ -367,9 +427,11 @@ export function App() {
       activeTarget={focusTimer.activeTarget}
       targetSeconds={focusTimer.targetSeconds}
       remainingSeconds={focusTimer.remainingSeconds}
+      elapsedSeconds={focusTimer.elapsedSeconds}
       recordedSeconds={focusTimer.recordedSeconds}
       progress={focusTimer.progress}
       isRunning={focusTimer.isRunning}
+      isOpenMode={focusTimer.isOpenMode}
       isServerSynced={focusTimer.isServerSynced}
       canConfirm={focusTimer.canConfirm}
       confirmRemainingSeconds={focusTimer.confirmRemainingSeconds}
@@ -377,9 +439,11 @@ export function App() {
       onAbandonSession={focusTimer.abandonSession}
       onRestartSession={focusTimer.restartSession}
       onConfirmDone={() => void focusTimer.confirmDone()}
+      onFinishAndLog={() => void focusTimer.finishAndLogFreeSession()}
       onBackToToday={handleBackToToday}
       onClearTarget={focusTimer.clearTarget}
       onQuickPreset={focusTimer.startQuickPreset}
+      onSelectOpenMode={focusTimer.selectOpenMode}
     />
   );
 
@@ -430,7 +494,9 @@ export function App() {
           activeTab={mobileTab}
           onSelect={setMobileTab}
           focusRunning={focusTimer.isRunning}
-          focusRemainingSeconds={focusTimer.remainingSeconds}
+          focusRemainingSeconds={
+            focusTimer.isOpenMode ? focusTimer.elapsedSeconds : focusTimer.remainingSeconds
+          }
         />
       </div>
 

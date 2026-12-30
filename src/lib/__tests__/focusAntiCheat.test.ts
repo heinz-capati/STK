@@ -91,4 +91,59 @@ describe('evaluateFocusTiming anti-cheat invariants', () => {
     expect(pausedEval.canConfirm).toBe(false);
     expect(pausedEval.remainingSeconds).toBe(600);
   });
+
+  it('supports OPEN count-up stopwatch mode without expiring or auto-confirming', () => {
+    const openRec: ActiveFocusRecord = {
+      sessionId: 'open-1',
+      target: {
+        kind: 'free',
+        title: 'FREE FOCUS',
+        tag: null,
+        durationMinutes: 0,
+        isOpen: true,
+      },
+      startedAtIso: new Date(t0).toISOString(),
+      targetSeconds: 0,
+      pausedTotalMs: 0,
+      pausedAtMs: null,
+    };
+
+    const running = evaluateFocusTiming(openRec, t0 + 125_000);
+    expect(running.phase).toBe('RUNNING');
+    expect(running.elapsedSeconds).toBe(125);
+    expect(running.remainingSeconds).toBe(0);
+    expect(running.canConfirm).toBe(false);
+    expect(running.isExpired).toBe(false);
+
+    const hoursLater = evaluateFocusTiming(openRec, t0 + 7_200_000);
+    expect(hoursLater.phase).toBe('RUNNING');
+    expect(hoursLater.elapsedSeconds).toBe(7200);
+    expect(hoursLater.isExpired).toBe(false);
+
+    const pausedOpen = evaluateFocusTiming(
+      {
+        ...openRec,
+        pausedAtMs: t0 + 500_000,
+        pausedElapsedSeconds: 300,
+      },
+      t0 + 999_000
+    );
+    expect(pausedOpen.phase).toBe('PAUSED');
+    expect(pausedOpen.elapsedSeconds).toBe(300);
+    expect(pausedOpen.isExpired).toBe(false);
+  });
+
+  it('freezes cross-device paused countdown sessions using server pausedElapsedSeconds', () => {
+    const rec: ActiveFocusRecord = {
+      ...makeRecord(t0, 1800),
+      pausedAtMs: t0 + 2_400_000,
+      pausedElapsedSeconds: 1200, // 20m elapsed stored on server
+    };
+    const evaluated = evaluateFocusTiming(rec, t0 + 3_600_000);
+    expect(evaluated.phase).toBe('PAUSED');
+    expect(evaluated.elapsedSeconds).toBe(1200);
+    expect(evaluated.remainingSeconds).toBe(600);
+    expect(evaluated.canConfirm).toBe(false);
+    expect(evaluated.isExpired).toBe(false);
+  });
 });

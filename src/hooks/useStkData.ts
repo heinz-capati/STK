@@ -5,7 +5,9 @@ import type {
   NewFocusSessionInput,
   StartFocusSessionInput,
   StkRepository,
+  UpdateFocusProgressInput,
 } from '../lib/dataStore';
+import { supabase } from '../lib/supabase';
 import {
   formatCountdownDuration,
   formatDateTime12h,
@@ -28,7 +30,7 @@ import type {
   UpdateAnchorInput,
 } from '../types/stk';
 
-export function useStkData(repo: StkRepository | null) {
+export function useStkData(repo: StkRepository | null, userId: string | null = null) {
   const [todayDate, setTodayDate] = useState<string>(() => getLocalDateString());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -38,11 +40,13 @@ export function useStkData(repo: StkRepository | null) {
   const [shiftLogs, setShiftLogs] = useState<ShiftLog[]>([]);
   const [activeShift, setActiveShift] = useState<ShiftLog | null>(null);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
+  const [activeFocusSession, setActiveFocusSession] = useState<FocusSession | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rangeStartRef = useRef<string | null>(null);
+  const lastFocusSyncMsRef = useRef<number>(0);
 
   // Tick every 1 second for live CAPSO shift timer and periodic overdue/countdown evaluation
   useEffect(() => {
@@ -79,14 +83,16 @@ export function useStkData(repo: StkRepository | null) {
       rangeStartRef.current = fromDate;
       const toDate = monthRange.toDate;
 
-      const [fetchedAnchors, logs, slate, shifts, currentShift, sessions] = await Promise.all([
-        repo.getAnchors(),
-        repo.getAnchorLogsForRange(fromDate, toDate),
-        repo.getSlateItems(),
-        repo.getShiftLogs(fromDate),
-        repo.getActiveShift(),
-        repo.getFocusSessions(fromDate),
-      ]);
+      const [fetchedAnchors, logs, slate, shifts, currentShift, sessions, currentFocus] =
+        await Promise.all([
+          repo.getAnchors(),
+          repo.getAnchorLogsForRange(fromDate, toDate),
+          repo.getSlateItems(),
+          repo.getShiftLogs(fromDate),
+          repo.getActiveShift(),
+          repo.getFocusSessions(fromDate),
+          repo.getActiveFocusSession(),
+        ]);
 
       setAnchors(fetchedAnchors);
       setAnchorLogs(logs);
@@ -94,6 +100,7 @@ export function useStkData(repo: StkRepository | null) {
       setShiftLogs(shifts);
       setActiveShift(currentShift);
       setFocusSessions(sessions);
+      setActiveFocusSession(currentFocus);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to sync STK data.';
       setError(msg);
@@ -111,11 +118,136 @@ export function useStkData(repo: StkRepository | null) {
       setShiftLogs([]);
       setActiveShift(null);
       setFocusSessions([]);
+      setActiveFocusSession(null);
       setHasLoadedOnce(false);
       return;
     }
     void refresh();
   }, [repo, todayDate, refresh]);
+
+  const mergeFocusSessionRow = useCallback((row: FocusSession) => {
+    setFocusSessions((prev) => {
+      const idx = prev.findIndex((f) => f.id === row.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = row;
+        return copy;
+      }
+      return [row, ...prev];
+    });
+  }, []);
+
+  const syncActiveFocusSession = useCallback(async () => {
+    if (!repo) return;
+    const now = Date.now();
+    if (now - lastFocusSyncMsRef.current < 1000) return;
+    lastFocusSyncMsRef.current = now;
+    try {
+      const current = await repo.getActiveFocusSession();
+      setActiveFocusSession(current);
+      if (current) {
+        mergeFocusSessionRow(current);
+      }
+    } catch {
+      // Non-fatal fallback sync error
+    }
+  }, [repo, mergeFocusSessionRow]);
+
+  // Cross-device Realtime subscription on stk_focus_sessions + visibility/focus fallback
+  useEffect(() => {
+    if (!repo || !userId) return;
+
+    let fallbackPollId: number | null = null;
+    const startFallbackPoll = () => {
+      if (fallbackPollId !== null) return;
+      fallbackPollId = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          void syncActiveFocusSession();
+        }
+      }, 10_000);
+    };
+    const stopFallbackPoll = () => {
+      if (fallbackPollId !== null) {
+        window.clearInterval(fallbackPollId);
+        fallbackPollId = null;
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void syncActiveFocusSession();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    const channel = supabase
+      ? supabase
+          .channel(`stk-focus-sync-${userId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'stk_focus_sessions',
+              filter: `user_id=eq.${userId}`,
+            },
+            (payload) => {
+              if (payload.eventType === 'DELETE') {
+                const deletedId = (payload.old as { id?: string } | null)?.id;
+                if (!deletedId) return;
+                setFocusSessions((prev) => prev.filter((f) => f.id !== deletedId));
+                setActiveFocusSession((prev) => (prev?.id === deletedId ? null : prev));
+                return;
+              }
+
+              const row = payload.new as FocusSession | null;
+              if (!row?.id) return;
+              mergeFocusSessionRow(row);
+              if (row.ended_at === null) {
+                setActiveFocusSession(row);
+              } else {
+                setActiveFocusSession((prev) => (prev?.id === row.id ? null : prev));
+                if (row.completed && (row.anchor_id || row.slate_item_id)) {
+                  const monthRange = getMonthDateRange();
+                  const recent30 = getPastDateStrings(30);
+                  const fromDate =
+                    rangeStartRef.current ??
+                    (monthRange.fromDate < recent30[0] ? monthRange.fromDate : recent30[0]);
+                  void Promise.all([
+                    repo.getAnchorLogsForRange(fromDate, monthRange.toDate),
+                    repo.getSlateItems(),
+                  ])
+                    .then(([logs, slate]) => {
+                      setAnchorLogs(logs);
+                      setAllSlateItems(slate);
+                    })
+                    .catch(() => {
+                      // Non-fatal cross-device refresh error
+                    });
+                }
+              }
+            }
+          )
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              stopFallbackPoll();
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              startFallbackPoll();
+            }
+          })
+      : null;
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      stopFallbackPoll();
+      if (channel && supabase) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [repo, userId, syncActiveFocusSession, mergeFocusSessionRow]);
 
   // Bucket minute timestamp so overdue/nextAnchor memos don't recompute wildly unnecessarily
   const evalMinuteKey = Math.floor(nowMs / 15_000);
@@ -588,14 +720,33 @@ export function useStkData(repo: StkRepository | null) {
       if (!repo) return null;
       try {
         const saved = await repo.startFocusSession(input);
-        setFocusSessions((prev) => [saved, ...prev]);
+        mergeFocusSessionRow(saved);
+        setActiveFocusSession(saved);
         return saved;
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to start focus session.');
         return null;
       }
     },
-    [repo]
+    [repo, mergeFocusSessionRow]
+  );
+
+  const updateFocusSessionProgress = useCallback(
+    async (id: string, input: UpdateFocusProgressInput): Promise<FocusSession | null> => {
+      if (!repo) return null;
+      try {
+        const saved = await repo.updateFocusSessionProgress(id, input);
+        mergeFocusSessionRow(saved);
+        setActiveFocusSession((prev) =>
+          saved.ended_at === null ? saved : prev?.id === saved.id ? null : prev
+        );
+        return saved;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to sync focus session.');
+        return null;
+      }
+    },
+    [repo, mergeFocusSessionRow]
   );
 
   const finishFocusSession = useCallback(
@@ -603,14 +754,15 @@ export function useStkData(repo: StkRepository | null) {
       if (!repo) return null;
       try {
         const saved = await repo.finishFocusSession(id, input);
-        setFocusSessions((prev) => prev.map((f) => (f.id === id ? saved : f)));
+        mergeFocusSessionRow(saved);
+        setActiveFocusSession((prev) => (prev?.id === id ? null : prev));
         return saved;
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to finalize focus session.');
         return null;
       }
     },
-    [repo]
+    [repo, mergeFocusSessionRow]
   );
 
   const logFocusSession = useCallback(
@@ -660,6 +812,7 @@ export function useStkData(repo: StkRepository | null) {
     activeShift,
     activeShiftElapsedSeconds,
     focusSessions,
+    activeFocusSession,
     overdueAnchors,
     nextAnchor,
     toggleBinaryAnchor,
@@ -675,7 +828,9 @@ export function useStkData(repo: StkRepository | null) {
     deleteAnchor,
     toggleShift,
     startFocusSession,
+    updateFocusSessionProgress,
     finishFocusSession,
     logFocusSession,
+    syncActiveFocusSession,
   };
 }

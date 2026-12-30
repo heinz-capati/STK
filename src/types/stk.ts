@@ -80,6 +80,7 @@ export interface FocusTarget {
   tag: string | null;
   period?: AnchorPeriod;
   durationMinutes: number;
+  isOpen?: boolean;
 }
 
 export interface ParsedCommand {

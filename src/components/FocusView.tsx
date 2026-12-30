@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from 'react';
 import { AlertTriangle, CheckCircle2, Pause, Play, ShieldCheck, X } from 'lucide-react';
 import { formatMinutesCompact, formatTimerMMSS } from '../lib/dateUtils';
 import type { FocusPhase } from '../lib/focusAntiCheat';
@@ -8,9 +9,11 @@ interface FocusViewProps {
   activeTarget: FocusTarget;
   targetSeconds: number;
   remainingSeconds: number;
+  elapsedSeconds: number;
   recordedSeconds: number;
   progress: number;
   isRunning: boolean;
+  isOpenMode: boolean;
   isServerSynced: boolean;
   canConfirm: boolean;
   confirmRemainingSeconds: number;
@@ -18,9 +21,11 @@ interface FocusViewProps {
   onAbandonSession: () => void;
   onRestartSession: () => void;
   onConfirmDone: () => void;
+  onFinishAndLog: () => void;
   onBackToToday: () => void;
   onClearTarget: () => void;
   onQuickPreset: (minutes: number) => void;
+  onSelectOpenMode: () => void;
 }
 
 const PRESETS = [15, 30, 45, 60];
@@ -32,9 +37,11 @@ export function FocusView({
   activeTarget,
   targetSeconds,
   remainingSeconds,
+  elapsedSeconds,
   recordedSeconds,
   progress,
   isRunning,
+  isOpenMode,
   isServerSynced,
   canConfirm,
   confirmRemainingSeconds,
@@ -42,19 +49,43 @@ export function FocusView({
   onAbandonSession,
   onRestartSession,
   onConfirmDone,
+  onFinishAndLog,
   onBackToToday,
   onClearTarget,
   onQuickPreset,
+  onSelectOpenMode,
 }: FocusViewProps) {
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customDraft, setCustomDraft] = useState('75');
+
   const strokeDashoffset = RING_CIRCUMFERENCE * (1 - progress);
   const isFree = activeTarget.kind === 'free';
 
   const isRunningState = phase === 'RUNNING' || phase === 'PAUSED';
-  const isElapsedState = canConfirm && phase === 'AWAITING_CONFIRM';
+  const isElapsedState = !isOpenMode && canConfirm && phase === 'AWAITING_CONFIRM';
   const isVerifiedState = phase === 'CONFIRMED';
   const isUnverifiedState = phase === 'UNVERIFIED';
 
-  const sessionDurationLabel = formatMinutesCompact(Math.max(1, Math.round(targetSeconds / 60)));
+  const isCustomPresetActive =
+    isFree && !isOpenMode && !PRESETS.includes(activeTarget.durationMinutes);
+  const canEarlyLogFree = isFree && isRunningState && elapsedSeconds >= 60;
+  const loggedMinutes = Math.floor(elapsedSeconds / 60);
+
+  const sessionDurationLabel = isOpenMode
+    ? 'OPEN SESSION'
+    : `${formatMinutesCompact(Math.max(1, Math.round(targetSeconds / 60)))} SESSION`;
+
+  const displayClockSeconds = isOpenMode ? elapsedSeconds : remainingSeconds;
+
+  const handleApplyCustom = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = Math.round(Number(customDraft));
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    const clamped = Math.min(720, parsed);
+    onQuickPreset(clamped);
+    setCustomDraft(String(clamped));
+    setCustomOpen(false);
+  };
 
   return (
     <div className="flex flex-col items-center justify-between min-h-[calc(100dvh-3.25rem-env(safe-area-inset-top))] lg:min-h-[calc(100dvh-3.25rem)] px-6 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8">
@@ -69,7 +100,7 @@ export function FocusView({
                 : 'TASK'}
           </span>
           <span className="text-[#555555]">·</span>
-          <span className="tabular-nums">{sessionDurationLabel} SESSION</span>
+          <span className="tabular-nums">{sessionDurationLabel}</span>
           {activeTarget.tag && (
             <>
               <span className="text-[#555555]">·</span>
@@ -94,33 +125,105 @@ export function FocusView({
           )}
         </div>
 
-        {/* Preset pills when idle in Free Focus */}
+        {/* Preset pills + OPEN + CUSTOM when idle in Free Focus */}
         {isFree && !isRunningState && !isElapsedState && !isVerifiedState && (
-          <div className="mt-5 flex items-center gap-1.5">
-            {PRESETS.map((minutes) => {
-              const selected = activeTarget.durationMinutes === minutes && !isRunning;
-              return (
+          <div className="mt-5 flex flex-col items-center gap-2.5 w-full">
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {PRESETS.map((minutes) => {
+                const selected = !isOpenMode && activeTarget.durationMinutes === minutes;
+                return (
+                  <button
+                    key={minutes}
+                    type="button"
+                    onClick={() => {
+                      setCustomOpen(false);
+                      onQuickPreset(minutes);
+                    }}
+                    className={`h-7 px-3 rounded-full border font-mono text-[10px] tracking-[0.12em] tabular-nums transition-colors duration-150 cursor-pointer ${
+                      selected
+                        ? 'border-[#00E5FF] text-[#00E5FF] bg-[#00E5FF]/5'
+                        : 'border-[#1F1F1F] text-[#888888] bg-[#111111] hover:text-[#F5F5F5]'
+                    }`}
+                  >
+                    {formatMinutesCompact(minutes)}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomOpen(false);
+                  onSelectOpenMode();
+                }}
+                className={`h-7 px-3 rounded-full border font-mono text-[10px] tracking-[0.12em] transition-colors duration-150 cursor-pointer ${
+                  isOpenMode
+                    ? 'border-[#00E5FF] text-[#00E5FF] bg-[#00E5FF]/5'
+                    : 'border-[#1F1F1F] text-[#888888] bg-[#111111] hover:text-[#F5F5F5]'
+                }`}
+              >
+                OPEN
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!customOpen && isCustomPresetActive) {
+                    setCustomDraft(String(activeTarget.durationMinutes));
+                  }
+                  setCustomOpen((prev) => !prev);
+                }}
+                className={`h-7 px-3 rounded-full border font-mono text-[10px] tracking-[0.12em] tabular-nums transition-colors duration-150 cursor-pointer ${
+                  customOpen || isCustomPresetActive
+                    ? 'border-[#00E5FF] text-[#00E5FF] bg-[#00E5FF]/5'
+                    : 'border-[#1F1F1F] text-[#888888] bg-[#111111] hover:text-[#F5F5F5]'
+                }`}
+              >
+                {isCustomPresetActive
+                  ? `CUSTOM · ${formatMinutesCompact(activeTarget.durationMinutes)}`
+                  : 'CUSTOM'}
+              </button>
+            </div>
+
+            {customOpen && (
+              <form
+                onSubmit={handleApplyCustom}
+                className="flex items-center gap-2 bg-[#111111] border border-[#1F1F1F] px-2.5 py-1.5"
+              >
+                <input
+                  id="focus-custom-minutes"
+                  name="custom_minutes"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={720}
+                  step={1}
+                  autoFocus
+                  value={customDraft}
+                  onChange={(e) => setCustomDraft(e.target.value)}
+                  aria-label="Custom duration in minutes"
+                  className="w-16 bg-transparent font-mono text-base lg:text-[11px] text-[#F5F5F5] tabular-nums focus:outline-none text-right"
+                />
+                <span className="font-mono text-[9px] tracking-[0.14em] text-[#555555]">MIN</span>
                 <button
-                  key={minutes}
-                  type="button"
-                  onClick={() => onQuickPreset(minutes)}
-                  className={`h-7 px-3 rounded-full border font-mono text-[10px] tracking-[0.12em] tabular-nums transition-colors duration-150 cursor-pointer ${
-                    selected
-                      ? 'border-[#00E5FF] text-[#00E5FF] bg-[#00E5FF]/5'
-                      : 'border-[#1F1F1F] text-[#888888] bg-[#111111] hover:text-[#F5F5F5]'
-                  }`}
+                  type="submit"
+                  className="h-6 px-2.5 bg-[#00E5FF] text-[#0A0A0A] font-mono text-[9px] font-semibold tracking-[0.14em] uppercase hover:opacity-90 transition-opacity cursor-pointer"
                 >
-                  {formatMinutesCompact(minutes)}
+                  SET
                 </button>
-              );
-            })}
+              </form>
+            )}
           </div>
         )}
 
         {/* Discreet SERVER SYNCED badge during active/elapsed anti-cheat states */}
         {(isRunningState || isElapsedState) && (
           <div className="mt-4 inline-flex items-center gap-1.5 px-2.5 py-0.5 border border-[#1F1F1F] bg-[#111111] font-mono text-[9px] tracking-[0.16em] text-[#888888] uppercase">
-            <ShieldCheck size={11} strokeWidth={1.5} className={isServerSynced ? 'text-[#00E5FF]' : 'text-[#555555]'} />
+            <ShieldCheck
+              size={11}
+              strokeWidth={1.5}
+              className={isServerSynced ? 'text-[#00E5FF]' : 'text-[#555555]'}
+            />
             <span>{isServerSynced ? 'SERVER SYNCED' : 'SYNCING'}</span>
           </div>
         )}
@@ -172,7 +275,7 @@ export function FocusView({
                 isElapsedState ? 'text-[#00E5FF]' : 'text-[#F5F5F5]'
               }`}
             >
-              {formatTimerMMSS(remainingSeconds)}
+              {formatTimerMMSS(displayClockSeconds)}
             </div>
             <div
               className={`mt-3 font-mono text-[10px] tracking-[0.22em] uppercase transition-colors duration-150 ${
@@ -187,13 +290,15 @@ export function FocusView({
                     ? 'RUNNING'
                     : phase === 'PAUSED'
                       ? 'PAUSED'
-                      : 'STANDBY'}
+                      : isOpenMode
+                        ? 'STOPWATCH'
+                        : 'STANDBY'}
             </div>
           </div>
         </div>
       )}
 
-      {/* Controls strictly partitioned by the 3 lifecycle states */}
+      {/* Controls strictly partitioned by lifecycle state & anti-cheat rules */}
       <div className="w-full max-w-[280px] space-y-2.5 mb-4 pb-2 lg:mb-0 lg:pb-0">
         {isUnverifiedState && (
           <div className="border border-[#1F1F1F] bg-[#111111] px-3 py-2.5 flex items-center justify-center gap-2 font-mono text-[10px] tracking-[0.12em] text-[#F5F5F5] uppercase text-center">
@@ -213,7 +318,7 @@ export function FocusView({
           </button>
         )}
 
-        {/* STATE 2: TIME ELAPSED (5-minute grace window) */}
+        {/* STATE 2: TIME ELAPSED (5-minute grace window — countdown only) */}
         {isElapsedState && (
           <>
             <button
@@ -236,9 +341,19 @@ export function FocusView({
           </>
         )}
 
-        {/* STATE 1: RUNNING / PAUSED (NO MARK DONE, NO prominent RESET) */}
+        {/* STATE 1: RUNNING / PAUSED */}
         {isRunningState && (
           <>
+            {canEarlyLogFree && (
+              <button
+                type="button"
+                onClick={onFinishAndLog}
+                className="w-full bg-[#00E5FF] text-[#0A0A0A] font-mono text-[11px] font-semibold tracking-[0.14em] py-3 uppercase hover:opacity-90 transition-opacity duration-150 cursor-pointer tabular-nums"
+              >
+                FINISH &amp; LOG ({formatMinutesCompact(loggedMinutes)})
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onToggleRunning}
@@ -262,7 +377,7 @@ export function FocusView({
               onClick={onAbandonSession}
               className="w-full py-2 font-mono text-[10px] tracking-[0.08em] text-[#555555] hover:text-[#888888] transition-colors duration-150 cursor-pointer"
             >
-              Abandon Session
+              {canEarlyLogFree ? 'Abandon' : 'Abandon Session'}
             </button>
           </>
         )}

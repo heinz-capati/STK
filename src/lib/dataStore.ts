@@ -31,6 +31,11 @@ export interface StartFocusSessionInput {
   log_date: string;
 }
 
+export interface UpdateFocusProgressInput {
+  started_at?: string;
+  elapsed_seconds: number;
+}
+
 export interface FinishFocusSessionInput {
   elapsed_seconds: number;
   completed: boolean;
@@ -69,7 +74,9 @@ export interface StkRepository {
   endShift(id: string, startedAt: string): Promise<ShiftLog>;
 
   getFocusSessions(fromDate: string): Promise<FocusSession[]>;
+  getActiveFocusSession(): Promise<FocusSession | null>;
   startFocusSession(input: StartFocusSessionInput): Promise<FocusSession>;
+  updateFocusSessionProgress(id: string, input: UpdateFocusProgressInput): Promise<FocusSession>;
   finishFocusSession(id: string, input: FinishFocusSessionInput): Promise<FocusSession>;
   recordFocusSession(input: NewFocusSessionInput): Promise<FocusSession>;
 }
@@ -382,6 +389,20 @@ export function createSupabaseRepository(userId: string): StkRepository {
       return (data ?? []) as FocusSession[];
     },
 
+    async getActiveFocusSession(): Promise<FocusSession | null> {
+      const client = ensureSupabase();
+      const { data, error } = await client
+        .from('stk_focus_sessions')
+        .select('*')
+        .eq('user_id', userId)
+        .is('ended_at', null)
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as FocusSession | null) ?? null;
+    },
+
     async startFocusSession(input: StartFocusSessionInput): Promise<FocusSession> {
       const client = ensureSupabase();
       // Omit started_at so Postgres assigns authoritative server default now()
@@ -398,6 +419,28 @@ export function createSupabaseRepository(userId: string): StkRepository {
           completed: false,
           log_date: input.log_date,
         })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as FocusSession;
+    },
+
+    async updateFocusSessionProgress(
+      id: string,
+      input: UpdateFocusProgressInput
+    ): Promise<FocusSession> {
+      const client = ensureSupabase();
+      const patch: Record<string, unknown> = {
+        elapsed_seconds: input.elapsed_seconds,
+      };
+      if (input.started_at !== undefined) {
+        patch.started_at = input.started_at;
+      }
+      const { data, error } = await client
+        .from('stk_focus_sessions')
+        .update(patch)
+        .eq('id', id)
+        .eq('user_id', userId)
         .select('*')
         .single();
       if (error) throw error;

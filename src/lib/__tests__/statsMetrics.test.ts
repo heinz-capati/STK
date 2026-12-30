@@ -249,4 +249,53 @@ describe('statsMetrics', () => {
     expect(feed[0].badge).toBe('UNV');
     expect(feed[0].metric).toBe('<1m');
   });
+
+  it('shows active focus sessions as LIVE and counts early-logged FREE FOCUS toward Verified Hours', () => {
+    const sessions: FocusSession[] = [
+      {
+        id: 'live-1',
+        user_id: 'u1',
+        anchor_id: null,
+        slate_item_id: null,
+        title: 'FREE FOCUS',
+        tag: null,
+        target_seconds: 0,
+        elapsed_seconds: 0,
+        started_at: '2026-12-30T16:00:00Z',
+        ended_at: null,
+        completed: false,
+        log_date: '2026-12-30',
+      },
+      {
+        id: 'free-early-1',
+        user_id: 'u1',
+        anchor_id: null,
+        slate_item_id: null,
+        title: 'FREE FOCUS',
+        tag: null,
+        target_seconds: 3600,
+        elapsed_seconds: 3420, // 57m logged early
+        started_at: '2026-12-30T14:00:00Z',
+        ended_at: '2026-12-30T14:57:00Z',
+        completed: true,
+        log_date: '2026-12-30',
+      },
+    ];
+
+    const feed = buildActivityFeed({
+      focusSessions: sessions,
+      shiftLogs: [],
+      anchorLogs: [],
+      anchors: [],
+    });
+    expect(feed[0].badge).toBe('FOC');
+    expect(feed[0].subtitle).toBe('Active Focus Session');
+    expect(feed[0].metric).toBe('LIVE');
+    expect(feed[0].isHighlight).toBe(true);
+
+    expect(feed[1].badge).toBe('FOC');
+    expect(feed[1].metric).toBe('57m');
+
+    expect(computeVerifiedFocusSeconds(sessions)).toBe(3420);
+  });
 });

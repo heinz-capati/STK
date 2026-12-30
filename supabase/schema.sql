@@ -289,5 +289,21 @@ create policy "stk_focus_sessions_owner_all"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- Enable Supabase Realtime cross-device sync for stk_focus_sessions
+do $$
+begin
+  if exists (
+    select 1 from pg_publication where pubname = 'supabase_realtime'
+  ) and not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'stk_focus_sessions'
+  ) then
+    alter publication supabase_realtime add table public.stk_focus_sessions;
+  end if;
+end $$;
+
 -- Reload PostgREST schema cache so 404/400 errors clear immediately
 notify pgrst, 'reload schema';

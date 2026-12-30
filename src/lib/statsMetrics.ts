@@ -267,20 +267,26 @@ export function buildActivityFeed(params: {
   const entries: ActivityEntry[] = [];
 
   for (const f of focusSessions) {
-    const metric =
-      f.elapsed_seconds < 60
+    const isLive = f.ended_at === null && !f.completed;
+    const metric = isLive
+      ? 'LIVE'
+      : f.elapsed_seconds < 60
         ? '<1m'
         : `${Math.round(f.elapsed_seconds / 60)}m`;
     entries.push({
       kind: 'FOCUS',
       id: `foc-${f.id}`,
-      badge: f.completed ? 'FOC' : 'UNV',
+      badge: isLive ? 'FOC' : f.completed ? 'FOC' : 'UNV',
       title: f.title,
-      subtitle: f.completed ? 'Verified Focus Session' : 'Unverified / Abandoned',
+      subtitle: isLive
+        ? 'Active Focus Session'
+        : f.completed
+          ? 'Verified Focus Session'
+          : 'Unverified / Abandoned',
       timestamp: f.ended_at ?? f.started_at,
       dateLabel: f.log_date,
       metric,
-      isHighlight: f.completed,
+      isHighlight: isLive || f.completed,
     });
   }
 

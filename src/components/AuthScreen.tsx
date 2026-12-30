@@ -8,18 +8,15 @@ interface AuthScreenProps {
 }
 
 export function AuthScreen({ externalError }: AuthScreenProps) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
     setError(null);
-    setNotice(null);
 
     const trimmedEmail = email.trim().toLowerCase();
     if (allowedEmail && trimmedEmail !== allowedEmail) {
@@ -29,23 +26,11 @@ export function AuthScreen({ externalError }: AuthScreenProps) {
 
     setSubmitting(true);
     try {
-      if (mode === 'signin') {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: trimmedEmail,
-          password,
-        });
-        if (signInError) setError(signInError.message);
-      } else {
-        const { error: signUpError } = await supabase.auth.signUp({
-          email: trimmedEmail,
-          password,
-        });
-        if (signUpError) {
-          setError(signUpError.message);
-        } else {
-          setNotice('Account created. Check email if confirmation is enabled.');
-        }
-      }
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
+      if (signInError) setError(signInError.message);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
@@ -69,10 +54,15 @@ export function AuthScreen({ externalError }: AuthScreenProps) {
         {isSupabaseConfigured ? (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div className="space-y-1.5">
-              <label className="block font-mono text-[10px] tracking-[0.16em] text-[#888888] uppercase">
+              <label
+                htmlFor="auth-email"
+                className="block font-mono text-[10px] tracking-[0.16em] text-[#888888] uppercase"
+              >
                 Email
               </label>
               <input
+                id="auth-email"
+                name="email"
                 type="email"
                 required
                 autoComplete="email"
@@ -84,13 +74,18 @@ export function AuthScreen({ externalError }: AuthScreenProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block font-mono text-[10px] tracking-[0.16em] text-[#888888] uppercase">
+              <label
+                htmlFor="auth-password"
+                className="block font-mono text-[10px] tracking-[0.16em] text-[#888888] uppercase"
+              >
                 Password
               </label>
               <input
+                id="auth-password"
+                name="password"
                 type="password"
                 required
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -105,33 +100,13 @@ export function AuthScreen({ externalError }: AuthScreenProps) {
               </div>
             )}
 
-            {notice && (
-              <div className="border border-[#00E5FF]/40 bg-[#00E5FF]/5 px-3 py-2 font-mono text-[11px] text-[#00E5FF]">
-                {notice}
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={submitting}
               className="w-full bg-[#00E5FF] text-[#0A0A0A] font-mono text-[12px] font-semibold tracking-[0.16em] py-2.5 uppercase hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
             >
-              {submitting ? 'VERIFYING...' : mode === 'signin' ? 'ENTER STK' : 'CREATE ACCOUNT'}
+              {submitting ? 'VERIFYING...' : 'ENTER STK'}
             </button>
-
-            <div className="flex items-center justify-center pt-2 border-t border-[#1F1F1F]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'signin' ? 'signup' : 'signin');
-                  setError(null);
-                  setNotice(null);
-                }}
-                className="font-mono text-[10px] tracking-[0.12em] text-[#888888] hover:text-[#F5F5F5] uppercase cursor-pointer"
-              >
-                {mode === 'signin' ? 'NEW OPERATOR' : 'BACK TO SIGN IN'}
-              </button>
-            </div>
           </form>
         ) : (
           <div className="mt-5 space-y-4">
