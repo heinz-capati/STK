@@ -1,32 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#0A0A0A" />
-  <!-- Refined minimalist geometric white STK (~58% width total with checkmark) -->
-  <path
-    d="M21.0 28.1H15.8C14.5 28.1 13.8 28.8 13.8 29.9C13.8 31.0 14.5 31.7 15.8 31.7H19.2C20.6 31.7 21.3 32.5 21.3 33.7C21.3 34.9 20.6 35.7 19.2 35.7H13.7"
-    stroke="#F5F5F5"
-    stroke-width="2.1"
-    stroke-linecap="butt"
-    stroke-linejoin="round"
-  />
-  <path
-    d="M23.8 28.1H32.2M28.0 28.1V36.75"
-    stroke="#F5F5F5"
-    stroke-width="2.1"
-    stroke-linecap="butt"
-  />
-  <path
-    d="M35.5 27.05V36.75M42.2 27.6L36.6 32.1L42.6 36.7"
-    stroke="#F5F5F5"
-    stroke-width="2.1"
-    stroke-linecap="butt"
-    stroke-linejoin="miter"
-  />
-  <!-- Small sharp Electric Cyan checkmark -->
-  <path
-    d="M44.5 34.3L46.6 36.3L50.8 31.5"
-    stroke="#00E5FF"
-    stroke-width="2.0"
-    stroke-linecap="butt"
-    stroke-linejoin="miter"
-  />
+  <defs>
+    <clipPath id="stk-squircle">
+      <rect width="64" height="64" rx="14" />
+    </clipPath>
+  </defs>
+  <image href="data:image/png;base64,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" width="64" height="64" clip-path="url(#stk-squircle)" />
 </svg>
